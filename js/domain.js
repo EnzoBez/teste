@@ -73,7 +73,7 @@
     const d = U.digits(cnpj);
     let best = null;
     for (const p of Store.list('pedidos')) {
-      if (U.digits(p.cnpj) !== d || p.status === 'cancelado' || p.tipo === 'troca') continue;
+      if (U.digits(p.cnpj) !== d || p.status === 'cancelado' || p.tipo === 'troca' || p.tipo === 'bonificacao') continue;
       const it = (p.itens || []).find((i) => i.produto_id === produtoId && Number(i.valor_unitario) > 0);
       if (!it) continue;
       if (!best || (p.data_pedido || '') > (best.data || '') || ((p.data_pedido || '') === (best.data || '') && (p.numero || 0) > best.n))

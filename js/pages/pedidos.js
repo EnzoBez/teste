@@ -99,6 +99,7 @@
           <option value="cliente:1">Cliente A–Z</option><option value="nota:-1">Nº da nota</option><option value="fat:-1">Data de faturamento</option>
         </select>
         <button class="btn" id="ped-filtros-btn">${U.icon('filter', 16)} Filtros <span class="badge b-info" id="ped-filtros-n" hidden></span></button>
+        <button class="btn btn-ghost" id="ped-limpar-tudo" title="Limpar busca e todos os filtros" hidden>${U.icon('x', 16)} Limpar filtros</button>
       </div>
       <div class="filters-panel" id="ped-filtros" hidden>
         <div class="filters">
@@ -118,7 +119,7 @@
         </div>
       </div>
       <div class="bulkbar" id="ped-bulk" hidden><span id="ped-bulk-n"></span><span class="grow" style="flex:1"></span>
-        <button class="btn btn-sm" id="ped-sel-vis">Selecionar visíveis</button><button class="btn btn-sm" id="ped-bulk-excel">${U.icon('download', 14)} Excel dos selecionados</button><button class="btn btn-sm" id="ped-sel-limpar">Limpar</button></div>
+        <button class="btn btn-sm" id="ped-sel-vis">Selecionar visíveis</button><button class="btn btn-sm" id="ped-bulk-excel">${U.icon('download', 14)} Excel dos selecionados</button><button class="btn btn-sm" id="ped-sel-limpar">${U.icon('x', 14)} Desmarcar todos</button></div>
       <div class="summary" id="ped-summary"></div>
       <div class="plist" id="ped-list"></div>
       <div class="list-foot"><span id="ped-foot"></span><button class="btn btn-sm" id="ped-mais" hidden>Mostrar mais</button></div>
@@ -236,6 +237,7 @@
     U.$$('.prod', root).forEach((card) => {
       card.addEventListener('input', () => calc());
       const vu = card.querySelector('[data-k=valor_unitario]');
+      vu.addEventListener('input', () => { delete vu.dataset.auto; });
       vu.addEventListener('blur', () => { if (vu.value) vu.value = U.parseNum(vu.value).toFixed(2).replace('.', ','); });
       card.querySelector('[data-last]').onclick = (e) => {
         vu.value = e.target.dataset.v;
@@ -335,8 +337,12 @@
       const last = D.ultimoPreco(c.cnpj, pid);
       const vu = card.querySelector('[data-k=valor_unitario]');
       const tag = card.querySelector('[data-last]');
+      // Preenche com o último preço do cliente; troca se o valor atual foi preenchido automaticamente
+      if (!keepFields && (!vu.value || vu.dataset.auto)) {
+        vu.value = last != null ? last.toFixed(2).replace('.', ',') : '';
+        if (last != null) vu.dataset.auto = '1'; else delete vu.dataset.auto;
+      }
       if (last != null) {
-        if (!vu.value && !keepFields) vu.value = last.toFixed(2).replace('.', ',');
         tag.dataset.v = last.toFixed(2).replace('.', ',');
         tag.textContent = `Último: ${U.money(last)}`;
         tag.title = 'Clique para usar o último preço praticado com este cliente';
@@ -376,7 +382,7 @@
     editingId = null;
     form.reset();
     form.querySelector('[name=data_pedido]').value = U.today();
-    U.$$('.prod input[data-k=caixas], .prod input[data-k=valor_unitario]', root).forEach((i) => { i.value = ''; });
+    U.$$('.prod input[data-k=caixas], .prod input[data-k=valor_unitario]', root).forEach((i) => { i.value = ''; delete i.dataset.auto; });
     selectCliente(null);
     calc();
     U.$('#ped-drawer-title', root).textContent = 'Novo pedido';
@@ -484,6 +490,7 @@
     U.$('#ped-sort', root).onchange = (e) => { const [k, d] = e.target.value.split(':'); sort = { k, dir: +d }; re(); };
     U.$('#ped-filtros-btn', root).onclick = () => { const p = U.$('#ped-filtros', root); p.hidden = !p.hidden; };
     U.$('#ped-kpis', root).onclick = (e) => { const b = e.target.closest('[data-chip]'); if (b) applyChip(b.dataset.chip, true); };
+    U.$('#ped-limpar-tudo', root).onclick = () => U.$('#ped-limpar-filtros', root).click();
     U.$('#ped-limpar-filtros', root).onclick = () => {
       U.$$('[data-f]', root).forEach((el) => { el.value = el.tagName === 'SELECT' ? el.options[0].value : ''; });
       applyChip('recentes', true);
@@ -652,6 +659,7 @@
     const badge = U.$('#ped-filtros-n', root);
     badge.hidden = !n;
     badge.textContent = n;
+    U.$('#ped-limpar-tudo', root).hidden = !(n || f.q || f.campoData !== 'data_pedido' || chip !== 'recentes');
   }
 
   function rowHtml(p, prods) {
@@ -668,7 +676,7 @@
       <label class="cb"><input type="checkbox" data-sel ${selected.has(p.id) ? 'checked' : ''} aria-label="Selecionar pedido"></label>
       <div class="p-nota"><button class="nota-btn ${nota ? 'has' : ''}" data-act="nota" title="Clique para ${nota ? 'alterar' : 'lançar'} a nota">${nota ? U.esc(nota) : 'Sem nota'}</button></div>
       <div class="p-client" data-act="edit" title="Abrir pedido"><span class="avatar" style="--h:${U.hue(p.cliente_nome)}">${U.esc(U.initials(p.cliente_nome))}</span>
-        <div><span class="p-name">${U.esc(p.cliente_nome || '(sem cliente)')}</span><span class="p-meta">${badges ? badges + ' ' : ''}${U.esc(local || U.fmtDoc(p.cnpj))}${p.prazo ? ' · ' + U.esc(p.prazo) : ''}</span></div></div>
+        <div><span class="p-name">${U.esc(p.cliente_nome || '(sem cliente)')}</span><span class="p-meta">${badges ? badges + ' ' : ''}<span class="p-cnpj">${U.esc(U.fmtDoc(p.cnpj))}</span>${local ? ' · ' + U.esc(local) : ''}${p.prazo ? ' · ' + U.esc(p.prazo) : ''}</span></div></div>
       <div class="p-vend"><span>${U.esc(p.vendedor || '—')}</span><span class="p-meta">${[p.pedido_cliente && 'Ped. ' + U.esc(p.pedido_cliente), p.observacao && U.esc(p.observacao)].filter(Boolean).join(' · ')}</span></div>
       <div class="p-items">${items || '<span class="muted">—</span>'}</div>
       <div class="p-total">${U.money(p.total)}<small>Pedido ${p.numero || '—'}</small></div>
