@@ -68,6 +68,17 @@
     return idxCnpj.get(U.digits(cnpj)) || [];
   };
 
+  /** Último pedido (não cancelado) do cliente, por data e número, que atende ao filtro. */
+  D.ultimoPedido = (cnpj, filtro) => {
+    const d = U.digits(cnpj);
+    let best = null;
+    for (const p of Store.list('pedidos')) {
+      if (U.digits(p.cnpj) !== d || p.status === 'cancelado' || (filtro && !filtro(p))) continue;
+      if (!best || (p.data_pedido || '') > (best.data_pedido || '') || ((p.data_pedido || '') === (best.data_pedido || '') && (p.numero || 0) > (best.numero || 0))) best = p;
+    }
+    return best;
+  };
+
   /** Último preço unitário usado para o cliente (por CNPJ) e produto. */
   D.ultimoPreco = (cnpj, produtoId) => {
     const d = U.digits(cnpj);

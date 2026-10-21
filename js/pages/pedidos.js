@@ -245,6 +245,13 @@
       };
     });
 
+    ['prazo', 'vendedor'].forEach((n) => form.querySelector(`[name=${n}]`).addEventListener('input', (e) => { delete e.target.dataset.auto; }));
+    // Bonificação não tem prazo; ao voltar para venda, repõe o último prazo do cliente
+    U.$$('[name=tipo]', form).forEach((r) => r.addEventListener('change', () => {
+      const prazoEl = form.querySelector('[name=prazo]');
+      if (r.value === 'bonificacao' || r.value === 'troca') { if (!prazoEl.value || prazoEl.dataset.auto) { prazoEl.value = ''; delete prazoEl.dataset.auto; } }
+      else if (cliente) autoSet('prazo', prazoEl.dataset.ultimo || '');
+    }));
     form.addEventListener('input', U.debounce(saveDraft, 400));
     form.addEventListener('change', saveDraft);
     form.addEventListener('submit', (e) => { e.preventDefault(); salvar(); });
@@ -301,6 +308,14 @@
     if (saved) { U.toast('Cliente cadastrado'); selectCliente(saved); }
   }
 
+  /** Preenche um campo automaticamente, sem sobrescrever o que o usuário digitou à mão. */
+  function autoSet(name, v) {
+    const el = form.querySelector(`[name=${name}]`);
+    if (el.value && !el.dataset.auto) return;
+    el.value = v || '';
+    if (v) el.dataset.auto = '1'; else delete el.dataset.auto;
+  }
+
   function selectCliente(c, keepFields) {
     cliente = c;
     const q = U.$('#ped-cli-q', root);
@@ -321,15 +336,14 @@
       set('cliente_email', c.email);
       set('cidade', c.cidade);
       set('bairro', c.bairro);
-      // Vendedor: o do último pedido deste cliente; se não houver, o do cadastro
-      const d = U.digits(c.cnpj);
-      let ult = null;
-      for (const p of Store.list('pedidos')) if (U.digits(p.cnpj) === d && p.vendedor && (!ult || (p.data_pedido || '') > (ult.data_pedido || ''))) ult = p;
-      set('vendedor', ult ? ult.vendedor : c.vendedor);
-      // Prazo e transporte: repete os do último pedido deste cliente
-      let ultP = null;
-      for (const p of Store.list('pedidos')) if (U.digits(p.cnpj) === d && p.prazo && p.tipo === 'venda' && (!ultP || (p.data_pedido || '') > (ultP.data_pedido || ''))) ultP = p;
-      if (ultP && !form.querySelector('[name=prazo]').value) set('prazo', ultP.prazo);
+      // Vendedor: o do último pedido deste cliente (qualquer tipo); se não houver, o do cadastro
+      const ultV = D.ultimoPedido(c.cnpj, (p) => !!(p.vendedor || '').trim());
+      autoSet('vendedor', ultV ? ultV.vendedor : c.vendedor);
+      // Prazo: o do último pedido de venda (bonificações e trocas não contam)
+      const ultP = D.ultimoPedido(c.cnpj, (p) => p.tipo === 'venda' && !!(p.prazo || '').trim() && !/BONIFICA/i.test(p.prazo));
+      const prazoEl = form.querySelector('[name=prazo]');
+      prazoEl.dataset.ultimo = ultP ? ultP.prazo : '';
+      if (form.querySelector('[name=tipo]:checked').value === 'venda') autoSet('prazo', ultP ? ultP.prazo : '');
     }
     // Último preço praticado
     U.$$('.prod', root).forEach((card) => {
@@ -382,7 +396,7 @@
     editingId = null;
     form.reset();
     form.querySelector('[name=data_pedido]').value = U.today();
-    U.$$('.prod input[data-k=caixas], .prod input[data-k=valor_unitario]', root).forEach((i) => { i.value = ''; delete i.dataset.auto; });
+    U.$$('.prod input[data-k=caixas], .prod input[data-k=valor_unitario], [name=prazo], [name=vendedor]', root).forEach((i) => { i.value = ''; delete i.dataset.auto; delete i.dataset.ultimo; });
     selectCliente(null);
     calc();
     U.$('#ped-drawer-title', root).textContent = 'Novo pedido';
