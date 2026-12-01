@@ -120,7 +120,7 @@
         </div>
       </div>
       <div class="bulkbar" id="ped-bulk" hidden><span id="ped-bulk-n"></span><span class="grow" style="flex:1"></span>
-        <button class="btn btn-sm" id="ped-sel-vis">Selecionar visíveis</button><button class="btn btn-sm" id="ped-bulk-data">${U.icon('history', 14)} Alterar data</button><button class="btn btn-sm" id="ped-bulk-excel">${U.icon('download', 14)} Excel dos selecionados</button><button class="btn btn-sm" id="ped-sel-limpar">${U.icon('x', 14)} Desmarcar todos</button></div>
+        <button class="btn btn-sm" id="ped-sel-vis">Selecionar visíveis</button><button class="btn btn-sm" id="ped-bulk-data">${U.icon('history', 14)} Alterar data</button><button class="btn btn-sm" id="ped-bulk-obs">${U.icon('edit', 14)} Apagar observação</button><button class="btn btn-sm" id="ped-bulk-del">${U.icon('trash', 14)} Excluir</button><button class="btn btn-sm" id="ped-bulk-excel">${U.icon('download', 14)} Excel dos selecionados</button><button class="btn btn-sm" id="ped-sel-limpar">${U.icon('x', 14)} Desmarcar todos</button></div>
       <div class="summary" id="ped-summary"></div>
       <div class="plist" id="ped-list"></div>
       <div class="list-foot"><span id="ped-foot"></span><button class="btn btn-sm" id="ped-mais" hidden>Mostrar mais</button></div>
@@ -515,6 +515,8 @@
     U.$('#ped-sel-vis', root).onclick = () => { filtered().slice(0, limit).forEach((p) => selected.add(p.id)); renderList(); };
     U.$('#ped-sel-limpar', root).onclick = () => { selected.clear(); renderList(); };
     U.$('#ped-bulk-data', root).onclick = alterarDataLote;
+    U.$('#ped-bulk-obs', root).onclick = apagarObsLote;
+    U.$('#ped-bulk-del', root).onclick = excluirLote;
     const excel = () => {
       const list = selected.size ? D.pedidos().filter((p) => selected.has(p.id)) : filtered();
       if (!list.length) { U.toast('Nenhum pedido para exportar', 'warn'); return; }
@@ -587,6 +589,32 @@
     // Mostra o período que contém a nova data
     if (chip === 'hoje' && nova !== U.today()) applyChip('recentes', false);
     renderList();
+  }
+
+  async function apagarObsLote() {
+    const sel = D.pedidos().filter((p) => selected.has(p.id));
+    const com = sel.filter((p) => (p.observacao || '').trim());
+    if (!com.length) { U.toast('Nenhum dos selecionados tem observação', 'warn'); return; }
+    const ex = Array.from(new Set(com.map((p) => p.observacao.trim()))).slice(0, 3).map((o) => `“${o}”`).join(', ');
+    const ok = await U.confirm(`Apagar a observação de ${com.length} pedido(s)? Exemplos: ${ex}. Vendedor, nº do pedido do cliente e demais dados não mudam.`, { ok: 'Apagar observação', title: 'Apagar observação' });
+    if (!ok) return;
+    Store.saveMany('pedidos', com.map((p) => ({ id: p.id, observacao: '' })));
+    U.toast(`Observação apagada de ${com.length} pedido(s)`);
+  }
+
+  async function excluirLote() {
+    const sel = D.pedidos().filter((p) => selected.has(p.id));
+    if (!sel.length) return;
+    const comNota = sel.filter((p) => p.nota).length;
+    const total = sel.reduce((t, p) => t + (+p.total || 0), 0);
+    const ok = await U.confirm(`Excluir definitivamente ${sel.length} pedido(s) (${U.money(total)})?` +
+      (comNota ? ` Atenção: ${comNota} deles já têm nota fiscal — excluir muda o estoque. Para cancelamentos, use Ocorrências.` : ''),
+      { ok: `Excluir ${sel.length} pedido(s)`, danger: true, title: 'Excluir pedidos' });
+    if (!ok) return;
+    sel.forEach((p) => Store.remove('pedidos', p.id));
+    selected.clear();
+    renderList();
+    U.toast(`${sel.length} pedido(s) excluído(s)`);
   }
 
   function bulk() {
