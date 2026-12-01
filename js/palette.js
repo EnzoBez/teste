@@ -7,6 +7,7 @@
   function acoes() {
     return [
       { g: 'Ações', icon: 'plus', t: 'Novo pedido', s: 'Atalho: N', run: () => Pages.pedidos.novo() },
+      { g: 'Ações', icon: 'clipboard', t: 'Colar pedidos em lote', s: 'Pedidos organizados pelo Claude ou de uma planilha', run: () => { App.ensure('pedidos'); Lote.abrir(); } },
       { g: 'Ações', icon: 'upload', t: 'Importar notas (.zip)', s: 'Vincular notas fiscais aos pedidos', run: () => Pages.pedidos.importar() },
       { g: 'Ações', icon: 'users', t: 'Novo cliente', s: 'Cadastro com busca automática do CNPJ', run: () => Pages.clientes.novo() },
       { g: 'Ações', icon: 'truck', t: 'Registrar entrada de mercadoria', s: 'Estoque', run: () => Pages.estoque.entrada() },

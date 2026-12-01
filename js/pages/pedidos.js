@@ -79,6 +79,7 @@
       <div class="page-head">
         <div><div class="eyebrow">Pedidos e faturamento</div><h1>Pedidos</h1><div class="page-sub">${hoje.charAt(0).toUpperCase() + hoje.slice(1)}</div></div>
         <div class="head-actions">
+          <button class="btn" id="ped-lote" title="Colar vários pedidos de uma vez (organizados pelo Claude ou de uma planilha)">${U.icon('clipboard', 16)} Colar pedidos</button>
           <button class="btn" id="ped-importar">${U.icon('upload', 16)} Importar notas</button>
           <button class="btn" id="ped-excel">${U.icon('download', 16)} Excel</button>
           <button class="btn btn-primary" id="ped-novo">${U.icon('plus', 16)} Novo pedido <kbd style="background:rgba(255,255,255,.15);border-color:transparent;color:inherit">N</kbd></button>
@@ -269,6 +270,7 @@
     U.$('#ped-limpar', root).onclick = () => { reset(); U.$('#ped-cli-q', root).focus(); };
     U.$('#ped-novo', root).onclick = () => abrirNovo();
     U.$('#ped-importar', root).onclick = importarNotas;
+    U.$('#ped-lote', root).onclick = () => Lote.abrir();
     // Ao fechar o painel durante uma edição, descarta a edição (o rascunho de pedido novo continua salvo)
     drawer.addEventListener('drawer-close', () => { if (editingId) reset(); });
     U.$$('.stepper button', root).forEach((b) => {
