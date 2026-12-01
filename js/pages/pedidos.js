@@ -120,7 +120,7 @@
         </div>
       </div>
       <div class="bulkbar" id="ped-bulk" hidden><span id="ped-bulk-n"></span><span class="grow" style="flex:1"></span>
-        <button class="btn btn-sm" id="ped-sel-vis">Selecionar visíveis</button><button class="btn btn-sm" id="ped-bulk-excel">${U.icon('download', 14)} Excel dos selecionados</button><button class="btn btn-sm" id="ped-sel-limpar">${U.icon('x', 14)} Desmarcar todos</button></div>
+        <button class="btn btn-sm" id="ped-sel-vis">Selecionar visíveis</button><button class="btn btn-sm" id="ped-bulk-data">${U.icon('history', 14)} Alterar data</button><button class="btn btn-sm" id="ped-bulk-excel">${U.icon('download', 14)} Excel dos selecionados</button><button class="btn btn-sm" id="ped-sel-limpar">${U.icon('x', 14)} Desmarcar todos</button></div>
       <div class="summary" id="ped-summary"></div>
       <div class="plist" id="ped-list"></div>
       <div class="list-foot"><span id="ped-foot"></span><button class="btn btn-sm" id="ped-mais" hidden>Mostrar mais</button></div>
@@ -514,6 +514,7 @@
     U.$('#ped-mais', root).onclick = () => { limit += PAGE * 2; renderList(); };
     U.$('#ped-sel-vis', root).onclick = () => { filtered().slice(0, limit).forEach((p) => selected.add(p.id)); renderList(); };
     U.$('#ped-sel-limpar', root).onclick = () => { selected.clear(); renderList(); };
+    U.$('#ped-bulk-data', root).onclick = alterarDataLote;
     const excel = () => {
       const list = selected.size ? D.pedidos().filter((p) => selected.has(p.id)) : filtered();
       if (!list.length) { U.toast('Nenhum pedido para exportar', 'warn'); return; }
@@ -563,6 +564,29 @@
       row.classList.toggle('sel', e.target.checked);
       bulk();
     });
+  }
+
+  /** Muda a data do pedido de todos os selecionados de uma vez. */
+  async function alterarDataLote() {
+    const sel = D.pedidos().filter((p) => selected.has(p.id));
+    if (!sel.length) return;
+    const datas = Array.from(new Set(sel.map((p) => p.data_pedido))).sort();
+    let nova = U.today();
+    const v = await U.modal({
+      title: `Alterar data de ${sel.length} pedido(s)`,
+      body: `<p class="muted">Data atual: <b>${datas.map(U.date).join(', ') || '—'}</b></p>
+        <div class="f"><label>Nova data do pedido</label><input type="date" id="lote-nova-data" value="${nova}"></div>
+        <p class="muted small mt">Só a data do pedido muda. Nota, data de faturamento e estoque não são alterados.</p>`,
+      buttons: [{ label: 'Cancelar', value: null }, { label: 'Alterar data', cls: 'btn-primary', value: 'ok',
+        validate: (w) => { nova = w.querySelector('#lote-nova-data').value; if (!nova) { U.toast('Escolha a data', 'warn'); return false; } return true; } }],
+    });
+    if (v !== 'ok') return;
+    Store.saveMany('pedidos', sel.map((p) => ({ id: p.id, data_pedido: nova })));
+    U.toast(`${sel.length} pedido(s) passaram para ${U.date(nova)}`);
+    selected.clear();
+    // Mostra o período que contém a nova data
+    if (chip === 'hoje' && nova !== U.today()) applyChip('recentes', false);
+    renderList();
   }
 
   function bulk() {

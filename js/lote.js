@@ -237,14 +237,17 @@ PEDIDOS:
         `<span>Total <b>${U.money(sel.reduce((t, r) => t + r.total, 0))}</b></span>` +
         `<span>Com erro <b>${rows.filter((r) => r.erros.length).length}</b></span>`;
     };
+    let usarHoje = true;
     const v = await U.modal({
       title: `Conferir pedidos (${rows.length})`, wide: true,
       body: `<div class="summary" id="lote-resumo">${resumo()}</div>
+        <label class="check" style="margin:2px 0 10px"><input type="checkbox" id="lote-hoje" checked> Lançar todos com a data de hoje (${U.date(U.today())}) — desmarque para usar a data que veio em cada pedido</label>
         <p class="muted small">Preço, prazo e vendedor marcados com <i>(último)</i> vieram do histórico do cliente. Linhas com erro não são gravadas: corrija no texto e confira de novo.</p>
         <div class="table-wrap" style="max-height:58vh"><table class="t"><thead><tr><th></th><th>Cliente</th><th>Data</th><th>Itens</th><th>Prazo / vendedor</th><th class="num">Total</th><th>Situação</th></tr></thead>
         <tbody>${rows.map(linha).join('')}</tbody></table></div>`,
       buttons: [{ label: 'Voltar e corrigir', value: 'voltar' }, { label: 'Gravar pedidos', cls: 'btn-primary', value: 'ok' }],
       onOpen: (w) => {
+        w.querySelector('#lote-hoje').onchange = (e) => { usarHoje = e.target.checked; };
         w.addEventListener('change', (e) => {
           const cb = e.target.closest('input[data-i]');
           if (!cb) return;
@@ -255,6 +258,7 @@ PEDIDOS:
     });
     if (v === 'voltar') return Lote.abrir(texto);
     if (v !== 'ok') return;
+    if (usarHoje) rows.forEach((r) => { r.data = U.today(); });
     const n = Lote.gravar(rows);
     U.toast(n ? `${n} pedido(s) gravado(s)` : 'Nenhum pedido selecionado', n ? 'ok' : 'warn', 5000);
   };
